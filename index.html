@@ -64,7 +64,6 @@ tr.grupo td{background:var(--fundo);font-size:11px;text-transform:uppercase;colo
 <nav>
   <button id="t-resumo" class="on">Resumo</button>
   <button id="t-pinheiros">Pinheiros</button>
-  <button id="t-vila-mariana">Vila Mariana</button>
   <button id="t-historico">Histórico</button>
 </nav>
 <div id="banner" class="banner"></div>
@@ -111,7 +110,7 @@ const GRUPOS = [
 ];
 const NOMES_ITENS = {};
 GRUPOS.forEach(g => g.itens.forEach(([id, nome]) => NOMES_ITENS[id] = nome));
-const UNIDADES = [["pinheiros","Pinheiros"],["vila-mariana","Vila Mariana"]];
+const UNIDADES = [["pinheiros","Pinheiros"]];
 const NOMES_UNIDADES = {"pinheiros":"Pinheiros","vila-mariana":"Vila Mariana"};
 
 let tela = "resumo";
@@ -356,7 +355,32 @@ function renderUnidade(u){
       main.appendChild(card);
     }
   }
+  renderTotais(u);
   renderRodape(u);
+}
+
+// Soma de conferência: mostra todos os totais da unidade, para bater com a planilha.
+function renderTotais(u){
+  let ini = 0, usa = 0, em = 0, comIni = 0, semIni = 0;
+  for (const g of GRUPOS){
+    for (const [id] of g.itens){
+      const s = estado[chave(u, id)] || {inicial: null, usados: 0};
+      usa += s.usados;
+      if (s.inicial == null) { if (s.usados) semIni++; }
+      else { ini += s.inicial; em += s.inicial - s.usados; comIni++; }
+    }
+  }
+  const box = document.createElement("div");
+  box.className = "log";
+  box.style.margin = "18px 16px 0";
+  const t = document.createElement("div");
+  t.textContent = "Totais: inicial " + ini + " · utilizados " + usa + " · em estoque " + em;
+  box.appendChild(t);
+  const obs = document.createElement("div");
+  obs.className = "quando";
+  obs.textContent = comIni + " itens com estoque inicial preenchido" + (semIni ? " · " + semIni + " itens com uso mas sem estoque inicial (não entram no 'em estoque')" : "");
+  box.appendChild(obs);
+  document.getElementById("lista").appendChild(box);
 }
 
 function renderResumo(){
@@ -466,7 +490,7 @@ function renderHistorico(){
       const linhaEd = document.createElement("div");
       linhaEd.className = "edicao";
       const rotEd = document.createElement("span");
-      rotEd.textContent = tipoInicial ? "Novo estoque inicial:" : "Novo valor de utilizados:";
+      rotEd.textContent = tipoInicial ? "Novo estoque inicial:" : "Quantidade desta marcação (negativo desfaz):";
       const inpEd = document.createElement("input");
       inpEd.type = "number";
       inpEd.inputMode = "numeric";
@@ -515,13 +539,14 @@ function trocaTela(t){
 }
 document.getElementById("t-resumo").onclick = () => trocaTela("resumo");
 document.getElementById("t-pinheiros").onclick = () => trocaTela("pinheiros");
-document.getElementById("t-vila-mariana").onclick = () => trocaTela("vila-mariana");
 document.getElementById("t-historico").onclick = () => trocaTela("historico");
 
 // Escuta as alterações em tempo real (todas as pessoas veem a mesma coisa).
 db.ref(RAIZ + "/eventos").on("value", snap => {
   const val = snap.val() || {};
-  eventos = Object.entries(val).map(([key, v]) => ({...v, _key: key}));
+  eventos = Object.entries(val)
+    .map(([key, v]) => ({...v, _key: key}))
+    .filter(e => e.unidade === "pinheiros");
   recalcula();
   render();
 }, () => aviso("Não consegui ler os dados. Confira a conexão."));
